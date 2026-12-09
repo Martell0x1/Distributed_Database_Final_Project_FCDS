@@ -1,0 +1,104 @@
+
+services:
+  cockroach-init:
+    image: cockroachdb/cockroach:v23.1.30
+    container_name: cockroach-init
+    depends_on:
+      - cockroach1
+      - cockroach2
+      - cockroach3
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until ./cockroach init --insecure --host=cockroach1:26257; do
+          echo "Waiting for CockroachDB cluster..."
+          sleep 3
+        done
+    networks:
+      - cockroach-network
+    restart: "no"
+  cockroach1:
+    image: cockroachdb/cockroach:v23.1.30
+    container_name: cockroach1
+    hostname: cockroach1
+    command:
+      - start
+      - --insecure
+      - --join=cockroach1,cockroach2,cockroach3
+      - --listen-addr=0.0.0.0:26257
+      - --http-addr=0.0.0.0:8080
+      - --advertise-addr=cockroach1:26257
+    ports:
+      - "26258:26257"
+      - "8080:8080"
+    volumes:
+      - cockroach1-data:/cockroach/cockroach-data
+    networks:
+      - cockroach-network
+    restart: unless-stopped
+
+  cockroach2:
+    image: cockroachdb/cockroach:v23.1.30
+    container_name: cockroach2
+    hostname: cockroach2
+    command:
+      - start
+      - --insecure
+      - --join=cockroach1,cockroach2,cockroach3
+      - --listen-addr=0.0.0.0:26257
+      - --http-addr=0.0.0.0:8080
+      - --advertise-addr=cockroach2:26257
+    ports:
+      - "26259:26257"
+      - "8081:8080"
+    volumes:
+      - cockroach2-data:/cockroach/cockroach-data
+    networks:
+      - cockroach-network
+    restart: unless-stopped
+
+  cockroach3:
+    image: cockroachdb/cockroach:v23.1.30
+    container_name: cockroach3
+    hostname: cockroach3
+    command:
+      - start
+      - --insecure
+      - --join=cockroach1,cockroach2,cockroach3
+      - --listen-addr=0.0.0.0:26257
+      - --http-addr=0.0.0.0:8080
+      - --advertise-addr=cockroach3:26257
+    ports:
+      - "26260:26257"
+      - "8082:8080"
+    volumes:
+      - cockroach3-data:/cockroach/cockroach-data
+    networks:
+      - cockroach-network
+    restart: unless-stopped
+
+  haproxy:
+    image: haproxy:3.4
+    container_name: cockroach-haproxy
+    ports:
+      - "26257:26257"
+      - "8404:8404"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      - cockroach-network
+    depends_on:
+      - cockroach1
+      - cockroach2
+      - cockroach3
+    restart: unless-stopped
+
+volumes:
+  cockroach1-data:
+  cockroach2-data:
+  cockroach3-data:
+
+networks:
+  cockroach-network:
+    driver: bridge
+

@@ -1,0 +1,39 @@
+erDiagram
+    CUSTOMERS ||o--{ ACCOUNTS : owns
+    ACCOUNTS ||--|{ TRANSFERS : sends
+    ACCOUNTS ||--|{ TRANSFERS : receives
+    ACCOUNTS ||--|{ ACCOUNT_TRANSACTIONS : records
+    TRANSFERS ||--|{ ACCOUNT_TRANSACTIONS : generates
+
+    CUSTOMERS {
+        UUID id PK
+        VARCHAR name
+        VARCHAR email UK
+        TIMESTAMP created_at
+    }
+
+    ACCOUNTS {
+        UUID id PK
+        UUID customer_id FK
+        DECIMAL balance
+        VARCHAR currency
+        TIMESTAMP created_at
+    }
+
+    TRANSFERS {
+        UUID id PK
+        UUID source_account_id FK
+        UUID destination_account_id FK
+        DECIMAL amount
+        VARCHAR idempotency_key UK
+        TIMESTAMP created_at
+    }
+
+    ACCOUNT_TRANSACTIONS {
+        UUID id PK
+        UUID account_id FK
+        UUID transfer_id FK Nullable
+        VARCHAR type
+        DECIMAL amount
+        TIMESTAMP created_at
+    }

@@ -1,0 +1,12 @@
+# Local environment variables (do not commit secrets)
+.env
+
+# Binaries
+*.exe
+roachbank
+api
+
+# IDE
+.vscode/
+.idea/
+*.swp

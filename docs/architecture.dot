@@ -1,0 +1,24 @@
+// Render: dot -Tpng -Gdpi=150 docs/architecture.dot -o docs/architecture.png
+digraph arch {
+  graph [rankdir=TB, fontname="Helvetica", nodesep=0.5, ranksep=0.7];
+  node  [fontname="Helvetica", fontsize=11, style="rounded,filled", shape=box, fillcolor="#eef3fb", color="#2b5797"];
+  edge  [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  client [label="Clients / loadtest\n(HTTP + Idempotency-Key)", fillcolor="#fff4e0", color="#e3a21a"];
+  api [label="RoachBank REST API (Go, pgx pool)\nretry loop: 40001 / 40003 / connection errors\nper-attempt timeout, jittered backoff"];
+  haproxy [label="HAProxy :26257\nroundrobin, httpchk /health?ready=1\non-marked-down shutdown-sessions", fillcolor="#fdecef", color="#b91d47"];
+
+  subgraph cluster_crdb {
+    label="CockroachDB v23.1 cluster: every range has 3 Raft replicas on different nodes"; labelloc=b; fontname="Helvetica"; style=rounded; color="#1e7145";
+    n1 [label="cockroach1\nnode 1", fillcolor="#e8f5ee", color="#1e7145"];
+    n2 [label="cockroach2\nnode 3", fillcolor="#e8f5ee", color="#1e7145"];
+    n3 [label="cockroach3\nnode 2", fillcolor="#e8f5ee", color="#1e7145"];
+    n4 [label="cockroach4\nnode 4", fillcolor="#e8f5ee", color="#1e7145"];
+  }
+
+  client -> api;
+  api -> haproxy [label="primary"];
+  api -> n1 [style=dashed, label="fallback hosts\n(multi-host DSN)"];
+  api -> n2 [style=dashed];
+  haproxy -> n1; haproxy -> n2; haproxy -> n3; haproxy -> n4;
+}

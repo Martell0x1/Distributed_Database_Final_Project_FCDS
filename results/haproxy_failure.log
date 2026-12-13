@@ -1,0 +1,86 @@
+ Container fcds_ddb-api-run-a2825b6556f7 Creating 
+ Container fcds_ddb-api-run-a2825b6556f7 Created 
+
+=== Phase 1: concurrent insertions ========================================
+created 200 customers + 200 accounts + 200 deposits concurrently (32 workers) in 4.264s
+[PASS] 20 concurrent inserts, same email: 1 created, 19 rejected (409)
+[PASS] 20 concurrent sends, same idempotency key: 1 created, 19 replayed, 1 distinct id(s)
+
+=== Phase 2: transfers (32 workers, 45s, dup rate 10%) ====================
+  t(s)     ok/s   fail/s   resend   p50(ms)   p99(ms)    total
+     1       58        0        0     353.9     739.4       58
+     2       52        0        0     466.7     981.9      110
+     3       59        0        0     461.4    1174.2      169
+     4       56        0        0     498.8    1011.5      225
+     5       57        0        0     421.4    1167.0      282
+     6       64        0        0     350.6    2345.1      346
+     7       64        0        0     403.2    1253.3      410
+     8       59        0        0     452.3    1416.7      469
+     9       45        0        0     420.0     948.4      514
+    10       47        0        0     587.9    1531.6      561
+    11       43        0        0     646.6    1210.8      604
+    12       63        0        0     505.3    1778.1      667
+    13       69        0        0     361.0    1083.4      736
+    14       60        0        0     354.6    1914.4      796
+    15       58        0        0     597.4    1512.1      854
+    16       72        0        0     347.4     851.1      926
+    17       70        0        0     368.7    1126.9      996
+    18       59        0        0     387.5    1078.2     1055
+    19       73        0        0     386.6    1063.2     1128
+    20       38        0        0     608.5    1483.6     1166
+    21       45        0        0     571.7    1571.4     1211
+    22       63        0        0     411.1    1620.1     1274
+    23       59        0        0     424.9     987.1     1333
+    24       62        0        0     377.5    1728.4     1395
+    25       69        0        0     391.6    1169.2     1464
+    26       52        0        0     499.9    1545.6     1516
+    27       71        0        0     391.2    2534.5     1587
+    28       60        0        0     364.2     931.1     1647
+    29       45        0        0     426.8    1531.7     1692
+    30       69        0        0     354.6    1965.4     1761
+    31       58        0        0     423.8    1655.8     1819
+    32       56        0        0     464.1    1142.5     1875
+    33       54        0        0     476.7    1319.8     1929
+    34       59        0        0     383.3    1412.0     1988
+    35       60        0        0     435.4    1766.4     2048
+    36       51        0        0     343.8    1800.2     2099
+    37       48        0        0     617.7    2262.8     2147
+    38       50        0        0     467.1    1795.9     2197
+    39       50        0        0     597.2    1221.9     2247
+    40       49        0        0     478.9    1185.8     2296
+    41       60        0        0     473.3    1658.9     2356
+    42       39        0        0     629.4    1182.4     2395
+    43       58        0        0     526.1    1490.5     2453
+    44       49        0        0     420.1    1279.2     2502
+    45       47        0        0     493.4    1347.8     2549
+
+=== Phase 2 results =======================================================
+successful transfers : 2581 (56.5/s)
+insufficient funds   : 0 (business rejection, expected)
+failed               : 0
+client resends (5xx/network, same key): 0
+duplicate sends      : 257 detected as replays, 0 NOT detected
+latency p50/p95/p99/max: 446.2 / 1165.4 / 1854.8 / 3946.7 ms
+
+=== Invariant checks ======================================================
+[PASS] sum of test account balances = 200000.00 (expected 200000.00)
+[PASS] transfer rows created = 2581, successful transfer keys = 2581 (exactly-once)
+[PASS] global ledger consistent: total balance 2450095.5000 = deposits - withdrawals
+
+=== Server-side transaction retries (API /metrics, cumulative) ============
+  attempts               9913
+  committed              9665
+  failed                 0
+  retries_ambiguous      0
+  retries_connection     40
+  retries_serialization  126
+  retries_timeout        25
+
+=== Per-node utilisation during this run (deltas) =========================
+node                  id  SQL queries  SQL commits     KV batches leaseholders     CPU%
+cockroach1:26257       1        10876         2686          24014           24    28.0%   (76.9% of SQL)
+cockroach2:26257       3          695          166          25910           20     8.8%   (4.9% of SQL)
+cockroach3:26257       2          717          170          26831           20    10.5%   (5.1% of SQL)
+cockroach4:26257       4         1855          439          13089           18     8.1%   (13.1% of SQL)
+
+=== RESULT: PASS ==========================================================

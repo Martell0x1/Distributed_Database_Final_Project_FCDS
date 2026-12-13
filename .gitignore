@@ -1,0 +1,4 @@
+.env
+# default log names of scripts/node_failure_test.sh (curated runs live in results/)
+/node_failure_*.log
+__pycache__/

@@ -1,81 +1,87 @@
+x-cockroach-node: &cockroach-node
+  image: cockroachdb/cockroach:v23.1.30
+  networks:
+    - cockroach-network
+  restart: unless-stopped
+  # Give `docker stop` time for CockroachDB to drain (move leases away and
+  # finish in-flight SQL) instead of SIGKILLing it after the default 10s.
+  stop_grace_period: 60s
+  healthcheck:
+    test: ["CMD", "curl", "-sf", "http://localhost:8080/health?ready=1"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 10s
 
 services:
-  cockroach-init:
-    image: cockroachdb/cockroach:v23.1.30
-    container_name: cockroach-init
-    depends_on:
-      - cockroach1
-      - cockroach2
-      - cockroach3
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        until ./cockroach init --insecure --host=cockroach1:26257; do
-          echo "Waiting for CockroachDB cluster..."
-          sleep 3
-        done
-    networks:
-      - cockroach-network
-    restart: "no"
   cockroach1:
-    image: cockroachdb/cockroach:v23.1.30
+    <<: *cockroach-node
     container_name: cockroach1
     hostname: cockroach1
-    command:
-      - start
-      - --insecure
-      - --join=cockroach1,cockroach2,cockroach3
-      - --listen-addr=0.0.0.0:26257
-      - --http-addr=0.0.0.0:8080
-      - --advertise-addr=cockroach1:26257
+    command: start --insecure --join=cockroach1,cockroach2,cockroach3,cockroach4 --listen-addr=0.0.0.0:26257 --http-addr=0.0.0.0:8080 --advertise-addr=cockroach1:26257 --cache=256MiB --max-sql-memory=256MiB
     ports:
       - "26258:26257"
       - "8080:8080"
     volumes:
       - cockroach1-data:/cockroach/cockroach-data
-    networks:
-      - cockroach-network
-    restart: unless-stopped
 
   cockroach2:
-    image: cockroachdb/cockroach:v23.1.30
+    <<: *cockroach-node
     container_name: cockroach2
     hostname: cockroach2
-    command:
-      - start
-      - --insecure
-      - --join=cockroach1,cockroach2,cockroach3
-      - --listen-addr=0.0.0.0:26257
-      - --http-addr=0.0.0.0:8080
-      - --advertise-addr=cockroach2:26257
+    command: start --insecure --join=cockroach1,cockroach2,cockroach3,cockroach4 --listen-addr=0.0.0.0:26257 --http-addr=0.0.0.0:8080 --advertise-addr=cockroach2:26257 --cache=256MiB --max-sql-memory=256MiB
     ports:
       - "26259:26257"
       - "8081:8080"
     volumes:
       - cockroach2-data:/cockroach/cockroach-data
-    networks:
-      - cockroach-network
-    restart: unless-stopped
 
   cockroach3:
-    image: cockroachdb/cockroach:v23.1.30
+    <<: *cockroach-node
     container_name: cockroach3
     hostname: cockroach3
-    command:
-      - start
-      - --insecure
-      - --join=cockroach1,cockroach2,cockroach3
-      - --listen-addr=0.0.0.0:26257
-      - --http-addr=0.0.0.0:8080
-      - --advertise-addr=cockroach3:26257
+    command: start --insecure --join=cockroach1,cockroach2,cockroach3,cockroach4 --listen-addr=0.0.0.0:26257 --http-addr=0.0.0.0:8080 --advertise-addr=cockroach3:26257 --cache=256MiB --max-sql-memory=256MiB
     ports:
       - "26260:26257"
       - "8082:8080"
     volumes:
       - cockroach3-data:/cockroach/cockroach-data
+
+  cockroach4:
+    <<: *cockroach-node
+    container_name: cockroach4
+    hostname: cockroach4
+    command: start --insecure --join=cockroach1,cockroach2,cockroach3,cockroach4 --listen-addr=0.0.0.0:26257 --http-addr=0.0.0.0:8080 --advertise-addr=cockroach4:26257 --cache=256MiB --max-sql-memory=256MiB
+    ports:
+      - "26261:26257"
+      - "8083:8080"
+    volumes:
+      - cockroach4-data:/cockroach/cockroach-data
+
+  # One-shot job: initialises the cluster the first time (a no-op afterwards)
+  # and installs COCKROACH_LICENSE if one is provided in .env. Recent v23.1
+  # patch releases throttle unlicensed clusters 7 days after initialisation.
+  cockroach-init:
+    image: cockroachdb/cockroach:v23.1.30
+    container_name: cockroach-init
+    depends_on:
+      - cockroach1
+    environment:
+      COCKROACH_LICENSE: ${COCKROACH_LICENSE:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until ./cockroach init --insecure --host=cockroach1:26257 2>&1 | grep -qE "initialized"; do
+          echo "Waiting for CockroachDB cluster..."
+          sleep 2
+        done
+        if [ -n "$$COCKROACH_LICENSE" ]; then
+          ./cockroach sql --insecure --host=cockroach1:26257 \
+            -e "SET CLUSTER SETTING enterprise.license = '$$COCKROACH_LICENSE'"
+        fi
     networks:
       - cockroach-network
-    restart: unless-stopped
+    restart: "no"
 
   haproxy:
     image: haproxy:3.4
@@ -91,14 +97,34 @@ services:
       - cockroach1
       - cockroach2
       - cockroach3
+      - cockroach4
+    restart: unless-stopped
+
+  api:
+    build: ./src
+    container_name: roachbank-api
+    environment:
+      # HAProxy first; direct node addresses are fallbacks if HAProxy is down.
+      DATABASE_URL: postgresql://root@haproxy:26257,cockroach1:26257,cockroach2:26257,cockroach3:26257,cockroach4:26257/roachbank?sslmode=disable
+      PORT: "3030"
+      DB_MAX_CONNS: "40"
+    ports:
+      - "3030:3030"
+    networks:
+      - cockroach-network
+    depends_on:
+      haproxy:
+        condition: service_started
+      cockroach-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
 volumes:
   cockroach1-data:
   cockroach2-data:
   cockroach3-data:
+  cockroach4-data:
 
 networks:
   cockroach-network:
     driver: bridge
-

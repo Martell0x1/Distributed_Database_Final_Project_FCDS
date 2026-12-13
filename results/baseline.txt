@@ -1,0 +1,84 @@
+
+=== Phase 1: concurrent insertions ========================================
+created 100 customers + 100 accounts + 100 deposits concurrently (32 workers) in 1.748s
+[PASS] 20 concurrent inserts, same email: 1 created, 19 rejected (409)
+[PASS] 20 concurrent sends, same idempotency key: 1 created, 19 replayed, 1 distinct id(s)
+
+=== Phase 2: transfers (32 workers, 45s, dup rate 10%) ====================
+  t(s)     ok/s   fail/s   resend   p50(ms)   p99(ms)    total
+     1       41        0        0     369.1     681.8       41
+     2       46        0        0     560.5    1705.5       87
+     3       65        0        0     409.4    2536.6      152
+     4       63        0        0     377.6    1183.1      215
+     5       46        0        0     332.9    1430.5      261
+     6       62        0        0     244.9    1940.0      323
+     7       57        0        0     177.1    1848.8      380
+     8       58        0        0     284.4    3609.6      438
+     9       68        0        0     256.1    3630.9      506
+    10       46        0        0     194.5    2427.9      552
+    11       44        0        0     329.0    2469.8      596
+    12       65        0        0     213.9    2525.5      661
+    13       37        0        0     431.5    2721.4      698
+    14       19        0        0     447.4    2007.2      717
+    15       57        0        0     198.9    2352.8      774
+    16       76        0        0      83.7    4105.6      850
+    17       75        0        0     140.9    4127.9      925
+    18       48        0        0     117.9    2846.2      973
+    19       85        0        0     169.9    2433.6     1058
+    20       80        0        0     169.4    2380.2     1138
+    21       42        0        0      85.1    2163.2     1180
+    22       51        0        0     134.2    2757.8     1231
+    23       12        0        0     142.2    2468.5     1243
+    24       50        0        0     174.0    4019.7     1293
+    25       47        0        0     195.5    3231.0     1340
+    26       43        0        0     243.5    5594.9     1383
+    27       49        0        0     368.5    4221.6     1432
+    28       51        0        0     386.3    1880.0     1483
+    29       45        0        0     469.3    3786.5     1528
+    30       70        0        0     280.7    2570.2     1598
+    31       45        0        0     355.2    1247.4     1643
+    32       52        0        0     297.6    1790.6     1695
+    33       16        0        0     588.6    3322.5     1711
+    34       16        0        0     959.0    1904.3     1727
+    35       12        0        0     735.5    1968.6     1739
+    36       10        0        0     711.9    1791.9     1749
+    37       12        0        0     369.6    5404.7     1761
+    38       44        0        0     278.7    7458.1     1805
+    39       59        0        0     294.1    5891.4     1864
+    40       66        0        0     360.0    1421.7     1930
+    41       68        0        0     214.4    1798.8     1998
+    42       47        0        0     252.5    1346.0     2045
+    43       49        0        0     269.3    1653.7     2094
+    44       41        0        0     513.9    2199.2     2135
+    45       40        0        0     590.7    1706.8     2175
+
+=== Phase 2 results =======================================================
+successful transfers : 2205 (48.1/s)
+insufficient funds   : 0 (business rejection, expected)
+failed               : 0
+client resends (5xx/network, same key): 0
+duplicate sends      : 236 detected as replays, 0 NOT detected
+latency p50/p95/p99/max: 300.2 / 2380.2 / 4861.5 / 7458.5 ms
+
+=== Invariant checks ======================================================
+[PASS] sum of test account balances = 100000.00 (expected 100000.00)
+[PASS] transfer rows created = 2205, successful transfer keys = 2205 (exactly-once)
+[PASS] global ledger consistent: total balance 200095.5000 = deposits - withdrawals
+
+=== Server-side transaction retries (API /metrics, cumulative) ============
+  attempts               2937
+  committed              2869
+  failed                 0
+  retries_ambiguous      0
+  retries_connection     0
+  retries_serialization  40
+  retries_timeout        9
+
+=== Per-node utilisation during this run (deltas) =========================
+node                  id  SQL queries  SQL commits     KV batches leaseholders     CPU%
+localhost:26258        1         2713          669            243           22     6.9%   (24.2% of SQL)
+localhost:26259        3         3372          839          16803           19    10.2%   (30.1% of SQL)
+localhost:26260        2         2689          661          48600           23    22.6%   (24.0% of SQL)
+localhost:26261        4         2424          593          21580           16     9.4%   (21.6% of SQL)
+
+=== RESULT: PASS ==========================================================

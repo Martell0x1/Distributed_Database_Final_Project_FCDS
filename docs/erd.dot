@@ -1,0 +1,65 @@
+// Render: dot -Tpng -Gdpi=150 docs/erd.dot -o docs/erd.png
+digraph roachbank {
+  graph [rankdir=LR, splines=spline, fontname="Helvetica", nodesep=0.6, ranksep=1.1, bgcolor="white"];
+  node  [shape=plain, fontname="Helvetica", fontsize=11];
+  edge  [fontname="Helvetica", fontsize=10, color="#555555", arrowhead=crow, arrowtail=tee, dir=both];
+
+  customers [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5">
+      <tr><td bgcolor="#2b5797" colspan="3"><font color="white"><b>customers</b></font></td></tr>
+      <tr><td><b>PK</b></td><td align="left">id</td><td port="id" align="left">UUID</td></tr>
+      <tr><td></td><td align="left">full_name</td><td align="left">STRING</td></tr>
+      <tr><td><b>UK</b></td><td align="left">email</td><td align="left">STRING</td></tr>
+      <tr><td></td><td align="left">phone</td><td align="left">STRING NULL</td></tr>
+      <tr><td></td><td align="left">created_at</td><td align="left">TIMESTAMPTZ</td></tr>
+      <tr><td></td><td align="left">updated_at</td><td align="left">TIMESTAMPTZ</td></tr>
+    </table>>];
+
+  accounts [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5">
+      <tr><td bgcolor="#1e7145" colspan="3"><font color="white"><b>accounts</b></font></td></tr>
+      <tr><td><b>PK</b></td><td align="left">id</td><td port="id" align="left">UUID</td></tr>
+      <tr><td port="cust"><b>FK</b></td><td align="left">customer_id</td><td align="left">UUID</td></tr>
+      <tr><td><b>UK</b></td><td align="left">account_number</td><td align="left">STRING</td></tr>
+      <tr><td></td><td align="left">balance</td><td align="left">DECIMAL(19,4) CHECK &gt;= 0</td></tr>
+      <tr><td></td><td align="left">currency</td><td align="left">STRING(3)</td></tr>
+      <tr><td></td><td align="left">status</td><td align="left">active|frozen|closed</td></tr>
+      <tr><td></td><td align="left">created_at</td><td align="left">TIMESTAMPTZ</td></tr>
+      <tr><td></td><td align="left">updated_at</td><td align="left">TIMESTAMPTZ</td></tr>
+      <tr><td colspan="3" align="left"><i>idx (customer_id) STORING (...)</i></td></tr>
+    </table>>];
+
+  transfers [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5">
+      <tr><td bgcolor="#b91d47" colspan="3"><font color="white"><b>transfers</b></font></td></tr>
+      <tr><td><b>PK</b></td><td align="left">id</td><td port="id" align="left">UUID</td></tr>
+      <tr><td><b>UK</b></td><td align="left">idempotency_key</td><td align="left">STRING</td></tr>
+      <tr><td port="from"><b>FK</b></td><td align="left">from_account_id</td><td align="left">UUID</td></tr>
+      <tr><td port="to"><b>FK</b></td><td align="left">to_account_id</td><td align="left">UUID</td></tr>
+      <tr><td></td><td align="left">amount</td><td align="left">DECIMAL(19,4) CHECK &gt; 0</td></tr>
+      <tr><td></td><td align="left">currency</td><td align="left">STRING(3)</td></tr>
+      <tr><td></td><td align="left">status</td><td align="left">completed|failed</td></tr>
+      <tr><td></td><td align="left">created_at</td><td align="left">TIMESTAMPTZ</td></tr>
+      <tr><td colspan="3" align="left"><i>CHECK from != to; idx (from, created_at),<br align="left"/>idx (to, created_at), HASH idx (created_at)</i></td></tr>
+    </table>>];
+
+  account_transactions [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5">
+      <tr><td bgcolor="#e3a21a" colspan="3"><font color="white"><b>account_transactions</b></font></td></tr>
+      <tr><td><b>PK</b></td><td align="left">id</td><td align="left">UUID</td></tr>
+      <tr><td port="acct"><b>FK</b></td><td align="left">account_id</td><td align="left">UUID</td></tr>
+      <tr><td port="tr"><b>FK</b></td><td align="left">transfer_id</td><td align="left">UUID NULL</td></tr>
+      <tr><td><b>UK</b></td><td align="left">idempotency_key</td><td align="left">STRING NULL</td></tr>
+      <tr><td></td><td align="left">type</td><td align="left">debit|credit|deposit|withdrawal</td></tr>
+      <tr><td></td><td align="left">amount</td><td align="left">DECIMAL(19,4) CHECK &gt; 0</td></tr>
+      <tr><td></td><td align="left">balance_after</td><td align="left">DECIMAL(19,4)</td></tr>
+      <tr><td></td><td align="left">created_at</td><td align="left">TIMESTAMPTZ</td></tr>
+      <tr><td colspan="3" align="left"><i>idx (account_id, created_at DESC) STORING (...)</i></td></tr>
+    </table>>];
+
+  customers:id:e -> accounts:cust:w [label="owns  1 : N"];
+  accounts:id:e -> transfers:from:w [label="sends  1 : N"];
+  accounts:id:e -> transfers:to:w [label="receives  1 : N"];
+  accounts:id:e -> account_transactions:acct:w [label="ledger  1 : N"];
+  transfers:id:e -> account_transactions:tr:w [label="generates  0..1 : 2", arrowtail=teeodot];
+}

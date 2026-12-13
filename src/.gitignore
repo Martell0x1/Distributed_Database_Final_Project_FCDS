@@ -3,8 +3,9 @@
 
 # Binaries
 *.exe
-roachbank
-api
+/api
+/roachbank
+/loadtest
 
 # IDE
 .vscode/

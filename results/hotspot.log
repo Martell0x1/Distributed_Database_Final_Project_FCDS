@@ -1,0 +1,73 @@
+ Container fcds_ddb-api-run-1e428081332f Creating 
+ Container fcds_ddb-api-run-1e428081332f Created 
+
+=== Phase 1: concurrent insertions ========================================
+created 50 customers + 50 accounts + 50 deposits concurrently (32 workers) in 1.339s
+[PASS] 20 concurrent inserts, same email: 1 created, 19 rejected (409)
+[PASS] 20 concurrent sends, same idempotency key: 1 created, 19 replayed, 1 distinct id(s)
+
+=== Phase 2: transfers (32 workers, 30s, dup rate 0%) =====================
+  t(s)     ok/s   fail/s   resend   p50(ms)   p99(ms)    total
+     1        4        0        0     663.1     793.9        4
+     2       13        0        0     830.9    1219.3       17
+     3       13        0        0     753.6     862.5       30
+     4       15        0        0     573.8     627.0       45
+     5        8        0        0     963.3    4916.9       53
+     6       12        0        0    5357.1    5813.0       65
+     7        5        0        0    6703.4    6798.1       70
+     8       12        0        0    2332.0    2564.7       82
+     9       11        0        0    8204.9    8505.9       93
+    10       10        0        0    2744.4    9828.2      103
+    11       13        0        0    2734.0    2815.2      116
+    12       17        0        0    2716.9    2876.7      133
+    13       13        0        0    2214.4    2318.3      146
+    14       13        0        0    2157.8    2216.4      159
+    15       11        0        0    2304.5    2388.0      170
+    16       14        0        0    2301.6    2374.9      184
+    17       13        0        0    2272.1    4449.1      197
+    18       13        0        0    2235.4    2289.4      210
+    19       16        0        0    2248.1    2322.2      226
+    20       11        0        0    2340.4    4279.7      237
+    21       11        0        0    2456.7    2622.5      248
+    22       16        0        0    2637.5    2687.9      264
+    23       14        0        0    2330.8    2401.8      278
+    24       16        0        0    1990.3    2122.8      294
+    25        5        0        0    2122.6    2126.0      299
+    26       11        0        0    1901.4    3387.2      310
+    27       12        0        0    1048.5    3555.5      322
+    28        8        0        0    1071.7    1128.0      330
+    29        6        0        0    1313.4    2520.0      336
+    30        9        0        0    2481.7    2710.6      345
+    31       11        0        0    1873.4    7846.1      356
+    32       14        0        0    2281.8    8305.9      370
+
+=== Phase 2 results =======================================================
+successful transfers : 377 (11.6/s)
+insufficient funds   : 0 (business rejection, expected)
+failed               : 0
+client resends (5xx/network, same key): 0
+duplicate sends      : 0 detected as replays, 0 NOT detected
+latency p50/p95/p99/max: 2270.5 / 7987.8 / 8505.9 / 9968.5 ms
+
+=== Invariant checks ======================================================
+[PASS] sum of test account balances = 50000.00 (expected 50000.00)
+[PASS] transfer rows created = 377, successful transfer keys = 377 (exactly-once)
+[PASS] global ledger consistent: total balance 2250095.5000 = deposits - withdrawals
+
+=== Server-side transaction retries (API /metrics, cumulative) ============
+  attempts               6186
+  committed              6004
+  failed                 0
+  retries_ambiguous      0
+  retries_connection     8
+  retries_serialization  111
+  retries_timeout        25
+
+=== Per-node utilisation during this run (deltas) =========================
+node                  id  SQL queries  SQL commits     KV batches leaseholders     CPU%
+cockroach1:26257       1          705          146           3988           23     5.0%   (26.8% of SQL)
+cockroach2:26257       3          727          162           4476           22     4.9%   (27.7% of SQL)
+cockroach3:26257       2          602          121          22228           21     9.5%   (22.9% of SQL)
+cockroach4:26257       4          592          119           9617           16     6.6%   (22.5% of SQL)
+
+=== RESULT: PASS ==========================================================

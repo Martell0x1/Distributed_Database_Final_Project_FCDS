@@ -1,39 +1,48 @@
 erDiagram
-    CUSTOMERS ||o--{ ACCOUNTS : owns
-    ACCOUNTS ||--|{ TRANSFERS : sends
-    ACCOUNTS ||--|{ TRANSFERS : receives
-    ACCOUNTS ||--|{ ACCOUNT_TRANSACTIONS : records
-    TRANSFERS ||--|{ ACCOUNT_TRANSACTIONS : generates
+    CUSTOMERS ||--o{ ACCOUNTS : owns
+    ACCOUNTS ||--o{ TRANSFERS : "sends (from_account_id)"
+    ACCOUNTS ||--o{ TRANSFERS : "receives (to_account_id)"
+    ACCOUNTS ||--o{ ACCOUNT_TRANSACTIONS : "ledger of"
+    TRANSFERS |o--o{ ACCOUNT_TRANSACTIONS : "generates (debit + credit)"
 
     CUSTOMERS {
-        UUID id PK
-        VARCHAR name
-        VARCHAR email UK
-        TIMESTAMP created_at
+        UUID id PK "gen_random_uuid() or derived from Idempotency-Key"
+        STRING full_name
+        STRING email UK
+        STRING phone "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
     }
 
     ACCOUNTS {
         UUID id PK
         UUID customer_id FK
-        DECIMAL balance
-        VARCHAR currency
-        TIMESTAMP created_at
+        STRING account_number UK "random 12 digits"
+        DECIMAL balance "DECIMAL(19,4), CHECK >= 0"
+        STRING currency "ISO 4217"
+        STRING status "active | frozen | closed"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
     }
 
     TRANSFERS {
-        UUID id PK
-        UUID source_account_id FK
-        UUID destination_account_id FK
-        DECIMAL amount
-        VARCHAR idempotency_key UK
-        TIMESTAMP created_at
+        UUID id PK "derived from idempotency_key"
+        STRING idempotency_key UK
+        UUID from_account_id FK
+        UUID to_account_id FK "CHECK != from_account_id"
+        DECIMAL amount "CHECK > 0"
+        STRING currency
+        STRING status "completed | failed"
+        TIMESTAMPTZ created_at "hash-sharded index"
     }
 
     ACCOUNT_TRANSACTIONS {
         UUID id PK
         UUID account_id FK
-        UUID transfer_id FK Nullable
-        VARCHAR type
-        DECIMAL amount
-        TIMESTAMP created_at
+        UUID transfer_id FK "NULL for deposit / withdrawal"
+        STRING idempotency_key UK "deposits / withdrawals only"
+        STRING type "debit | credit | deposit | withdrawal"
+        DECIMAL amount "CHECK > 0"
+        DECIMAL balance_after
+        TIMESTAMPTZ created_at
     }
